@@ -43,6 +43,7 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-gemini-2.0-flash}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
+      ENCRYPTION_SECRET: ${ENCRYPTION_SECRET:-docproof-local-dev-encryption-secret}
     ports:
       - "4000:4000"
     volumes:

@@ -119,3 +119,21 @@ export interface ReviewValueRequestDto {
   correctedValue?: string;
   note?: string;
 }
+
+export type LlmProviderType = 'gemini' | 'openai' | 'anthropic';
+
+export interface LlmSettingsDto {
+  provider: LlmProviderType;
+  model: string;
+  baseUrl: string | null;
+  hasApiKey: boolean;
+  maskedApiKey: string | null;
+  source: 'database' | 'env';
+}
+
+export interface UpdateLlmSettingsRequestDto {
+  provider: LlmProviderType;
+  model: string;
+  baseUrl?: string | null;
+  apiKey?: string;
+}

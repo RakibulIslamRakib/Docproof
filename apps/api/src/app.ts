@@ -5,6 +5,7 @@ import type { Queue } from 'bullmq';
 import type { PrismaClient } from '@docproof/database';
 import type { ExtractionJobPayload } from './queue/extraction.queue.js';
 import { registerDocumentRoutes } from './routes/documents.routes.js';
+import { registerSettingsRoutes } from './routes/settings.routes.js';
 
 export interface BuildAppOptions {
   prisma: PrismaClient;
@@ -15,8 +16,12 @@ export interface BuildAppOptions {
 export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: true });
 
+  const allowedOrigins = process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim())
+    : ['http://localhost:3000', 'http://127.0.0.1:3000'];
+
   await app.register(cors, {
-    origin: true,
+    origin: allowedOrigins,
   });
 
   await app.register(multipart, {
@@ -26,6 +31,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   });
 
   await registerDocumentRoutes(app, options);
+  await registerSettingsRoutes(app, options.prisma);
 
   return app;
 }

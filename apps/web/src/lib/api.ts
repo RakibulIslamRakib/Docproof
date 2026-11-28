@@ -3,7 +3,9 @@ import type {
   DocumentDetailDto,
   DocumentListItemDto,
   DocumentType,
+  LlmSettingsDto,
   ReviewValueRequestDto,
+  UpdateLlmSettingsRequestDto,
 } from '@docproof/shared';
 
 const API_URL =
@@ -82,4 +84,27 @@ export async function retryDocumentExtraction(documentId: string): Promise<void>
     method: 'POST',
   });
   await handleResponse(res);
+}
+
+export async function fetchLlmSettings(): Promise<LlmSettingsDto> {
+  const res = await fetch(`${API_URL}/settings/llm`, { cache: 'no-store' });
+  return handleResponse<LlmSettingsDto>(res);
+}
+
+export async function updateLlmSettings(
+  payload: UpdateLlmSettingsRequestDto,
+): Promise<LlmSettingsDto> {
+  const res = await fetch(`${API_URL}/settings/llm`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<LlmSettingsDto>(res);
+}
+
+export async function clearLlmApiKey(): Promise<LlmSettingsDto> {
+  const res = await fetch(`${API_URL}/settings/llm/key`, {
+    method: 'DELETE',
+  });
+  return handleResponse<LlmSettingsDto>(res);
 }

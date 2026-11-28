@@ -26,7 +26,7 @@ export interface ExtractionAttemptResult {
   rawResponse: string;
 }
 
-function resolveDefaultLlmConfig(): LlmConfig {
+export function resolveDefaultLlmConfig(): LlmConfig {
   const provider = (process.env.LLM_PROVIDER || 'gemini') as LlmProvider;
   if (provider === 'openai') {
     return {
@@ -52,10 +52,17 @@ function resolveDefaultLlmConfig(): LlmConfig {
   };
 }
 
+function resolveTimeoutMs(): number {
+  const parsed = Number(process.env.LLM_TIMEOUT_MS);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 30000;
+}
+
 export function createLlmClient(config: LlmConfig = resolveDefaultLlmConfig()): LlmCompletionClient {
   if (!config.apiKey) {
     throw new Error(`Missing API key for LLM provider "${config.provider}"`);
   }
+
+  const timeoutMs = resolveTimeoutMs();
 
   if (config.provider === 'gemini') {
     const genAI = new GoogleGenerativeAI(config.apiKey);
@@ -68,14 +75,21 @@ export function createLlmClient(config: LlmConfig = resolveDefaultLlmConfig()): 
     });
     return {
       async completeJson(prompt: string): Promise<string> {
-        const timeoutMs = Number(process.env.LLM_TIMEOUT_MS || 30000);
-        const result = await Promise.race([
-          model.generateContent(prompt),
-          new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error(`Gemini request timed out after ${timeoutMs}ms`)), timeoutMs),
-          ),
-        ]);
-        return result.response.text();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          const result = await Promise.race([
+            model.generateContent(prompt),
+            new Promise<never>((_, reject) => {
+              timer = setTimeout(
+                () => reject(new Error(`Gemini request timed out after ${timeoutMs}ms`)),
+                timeoutMs,
+              );
+            }),
+          ]);
+          return result.response.text();
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
       },
     };
   }
@@ -86,7 +100,7 @@ export function createLlmClient(config: LlmConfig = resolveDefaultLlmConfig()): 
       async completeJson(prompt: string): Promise<string> {
         const response = await fetch(`${baseUrl}/chat/completions`, {
           method: 'POST',
-          signal: AbortSignal.timeout(Number(process.env.LLM_TIMEOUT_MS || 30000)),
+          signal: AbortSignal.timeout(timeoutMs),
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${config.apiKey}`,
@@ -99,7 +113,7 @@ export function createLlmClient(config: LlmConfig = resolveDefaultLlmConfig()): 
           }),
         });
         if (!response.ok) {
-          throw new Error(`OpenAI-compatible API error (${response.status}): ${await response.text()}`);
+          throw new Error(`OpenAI-compatible API error (HTTP ${response.status})`);
         }
         const json = (await response.json()) as {
           choices?: Array<{ message?: { content?: string } }>;
@@ -114,7 +128,7 @@ export function createLlmClient(config: LlmConfig = resolveDefaultLlmConfig()): 
     async completeJson(prompt: string): Promise<string> {
       const response = await fetch(`${baseUrl}/messages`, {
         method: 'POST',
-        signal: AbortSignal.timeout(Number(process.env.LLM_TIMEOUT_MS || 30000)),
+        signal: AbortSignal.timeout(timeoutMs),
         headers: {
           'Content-Type': 'application/json',
           'x-api-key': config.apiKey,
@@ -128,7 +142,7 @@ export function createLlmClient(config: LlmConfig = resolveDefaultLlmConfig()): 
         }),
       });
       if (!response.ok) {
-        throw new Error(`Anthropic API error (${response.status}): ${await response.text()}`);
+        throw new Error(`Anthropic API error (HTTP ${response.status})`);
       }
       const json = (await response.json()) as {
         content?: Array<{ type: string; text?: string }>;
@@ -196,17 +210,26 @@ function buildFallbackGaps(documentType: DocumentType, reason: string): Record<s
 }
 
 export class GeminiExtractorService {
-  private readonly clientFactory: () => LlmCompletionClient;
+  private readonly clientFactory: () => Promise<LlmCompletionClient>;
 
-  constructor(client?: LlmCompletionClient) {
-    this.clientFactory = client ? () => client : () => createLlmClient();
+  constructor(
+    client?: LlmCompletionClient,
+    configResolver?: () => Promise<LlmConfig>,
+  ) {
+    if (client) {
+      this.clientFactory = async () => client;
+    } else if (configResolver) {
+      this.clientFactory = async () => createLlmClient(await configResolver());
+    } else {
+      this.clientFactory = async () => createLlmClient();
+    }
   }
 
   async extract(
     documentType: DocumentType,
     parsedText: string,
   ): Promise<ExtractionAttemptResult> {
-    const client = this.clientFactory();
+    const client = await this.clientFactory();
     const schema = EXTRACTION_SCHEMAS[documentType];
     const basePrompt = buildQuoteFirstPrompt(documentType, parsedText);
 
