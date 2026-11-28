@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum DocumentType {
+  invoice
+  lease
+  market_report
+}
+
+enum ExtractionStatus {
+  queued
+  extracting
+  extracted
+  failed
+  superseded
+}
+
+enum ValueStatus {
+  pending
+  approved
+  corrected
+  carried_over
+}
+
+enum ReviewAction {
+  approved
+  corrected
+}
+
+model Document {
+  id                   String            @id @default(cuid())
+  type                 DocumentType
+  title                String
+  currentVersionNumber Int               @default(1) @map("current_version_number")
+  createdAt            DateTime          @default(now()) @map("created_at")
+  updatedAt            DateTime          @updatedAt @map("updated_at")
+  versions             DocumentVersion[]
+
+  @@map("documents")
+}
+
+model DocumentVersion {
+  id               String           @id @default(cuid())
+  documentId       String           @map("document_id")
+  versionNumber    Int              @map("version_number")
+  fileName         String           @map("file_name")
+  filePath         String           @map("file_path")
+  fileHash         String           @map("file_hash")
+  parsedText       String?          @map("parsed_text")
+  extractionStatus ExtractionStatus @default(queued) @map("extraction_status")
+  errorMessage     String?          @map("error_message")
+  promptLog        String?          @map("prompt_log")
+  rawResponse      String?          @map("raw_response")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  document Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  values   ExtractedValue[]
+
+  @@unique([documentId, versionNumber])
+  @@index([extractionStatus])
+  @@map("document_versions")
+}
+
+model ExtractedValue {
+  id              String      @id @default(cuid())
+  versionId       String      @map("version_id")
+  fieldName       String      @map("field_name")
+  fieldType       String      @map("field_type")
+  value           String?
+  evidenceQuote   String?     @map("evidence_quote")
+  startOffset     Int?        @map("start_offset")
+  endOffset       Int?        @map("end_offset")
+  isGap           Boolean     @default(false) @map("is_gap")
+  gapReason       String?     @map("gap_reason")
+  status          ValueStatus @default(pending)
+  previousValueId String?     @map("previous_value_id")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  version       DocumentVersion  @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  previousValue ExtractedValue?  @relation("ValueHistory", fields: [previousValueId], references: [id], onDelete: SetNull)
+  nextValues    ExtractedValue[] @relation("ValueHistory")
+  review        ValueReview?
+
+  @@unique([versionId, fieldName])
+  @@index([versionId, status])
+  @@map("extracted_values")
+}
+
+model ValueReview {
+  id               String       @id @default(cuid())
+  extractedValueId String       @unique @map("extracted_value_id")
+  action           ReviewAction
+  correctedValue   String?      @map("corrected_value")
+  note             String?
+  reviewedAt       DateTime     @default(now()) @map("reviewed_at")
+
+  extractedValue ExtractedValue @relation(fields: [extractedValueId], references: [id], onDelete: Cascade)
+
+  @@map("value_reviews")
+}
