@@ -26,7 +26,7 @@ export interface ExtractionAttemptResult {
   rawResponse: string;
 }
 
-function resolveDefaultLlmConfig(): LlmConfig {
+export function resolveDefaultLlmConfig(): LlmConfig {
   const provider = (process.env.LLM_PROVIDER || 'gemini') as LlmProvider;
   if (provider === 'openai') {
     return {
@@ -196,17 +196,26 @@ function buildFallbackGaps(documentType: DocumentType, reason: string): Record<s
 }
 
 export class GeminiExtractorService {
-  private readonly clientFactory: () => LlmCompletionClient;
+  private readonly clientFactory: () => Promise<LlmCompletionClient>;
 
-  constructor(client?: LlmCompletionClient) {
-    this.clientFactory = client ? () => client : () => createLlmClient();
+  constructor(
+    client?: LlmCompletionClient,
+    configResolver?: () => Promise<LlmConfig>,
+  ) {
+    if (client) {
+      this.clientFactory = async () => client;
+    } else if (configResolver) {
+      this.clientFactory = async () => createLlmClient(await configResolver());
+    } else {
+      this.clientFactory = async () => createLlmClient();
+    }
   }
 
   async extract(
     documentType: DocumentType,
     parsedText: string,
   ): Promise<ExtractionAttemptResult> {
-    const client = this.clientFactory();
+    const client = await this.clientFactory();
     const schema = EXTRACTION_SCHEMAS[documentType];
     const basePrompt = buildQuoteFirstPrompt(documentType, parsedText);
 

@@ -5,6 +5,7 @@ import { parsePdfBuffer } from './pdf-parser.service.js';
 import { GeminiExtractorService } from './gemini-extractor.service.js';
 import { validateExtractedFields } from './evidence-validator.service.js';
 import { persistExtractedValuesWithCarryOver } from './carryover.service.js';
+import { resolveRuntimeLlmConfig } from './llm-settings.service.js';
 
 export interface ExtractionProcessorDeps {
   prisma: PrismaClient;
@@ -21,7 +22,9 @@ export async function processDocumentVersionExtraction(
 ): Promise<{ status: 'skipped' | 'extracted' | 'failed' | 'superseded' }> {
   const {
     prisma,
-    extractor = new GeminiExtractorService(),
+    extractor = new GeminiExtractorService(undefined, () =>
+      resolveRuntimeLlmConfig(prisma),
+    ),
     parsePdf = parsePdfBuffer,
     readPdfFile = (filePath: string) => readFile(filePath),
     attemptNumber = 1,

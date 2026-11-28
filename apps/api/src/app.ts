@@ -5,6 +5,7 @@ import type { Queue } from 'bullmq';
 import type { PrismaClient } from '@docproof/database';
 import type { ExtractionJobPayload } from './queue/extraction.queue.js';
 import { registerDocumentRoutes } from './routes/documents.routes.js';
+import { registerSettingsRoutes } from './routes/settings.routes.js';
 
 export interface BuildAppOptions {
   prisma: PrismaClient;
@@ -26,6 +27,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   });
 
   await registerDocumentRoutes(app, options);
+  await registerSettingsRoutes(app, options.prisma);
 
   return app;
 }

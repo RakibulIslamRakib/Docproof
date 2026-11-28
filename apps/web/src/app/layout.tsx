@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { FileCheck2 } from 'lucide-react';
+import { HeaderSettingsButton } from '../components/HeaderSettingsButton';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -22,9 +23,12 @@ export default function RootLayout({
               <FileCheck2 className="h-6 w-6 text-indigo-600" />
               <span className="text-lg font-semibold tracking-tight">Docproof</span>
             </Link>
-            <span className="text-xs font-medium text-slate-500">
-              Evidence-Verified Extraction Workbench
-            </span>
+            <div className="flex items-center gap-4">
+              <span className="hidden text-xs font-medium text-slate-500 sm:inline">
+                Evidence-Verified Extraction Workbench
+              </span>
+              <HeaderSettingsButton />
+            </div>
           </div>
         </header>
         <main className="mx-auto max-w-7xl px-6 py-6">{children}</main>

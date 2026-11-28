@@ -106,3 +106,17 @@ model ValueReview {
 
   @@map("value_reviews")
 }
+
+model LlmSetting {
+  id              String   @id @default("default")
+  provider        String   @default("gemini")
+  model           String   @default("gemini-2.0-flash")
+  baseUrl         String?  @map("base_url")
+  encryptedApiKey String?  @map("encrypted_api_key")
+  keyIv           String?  @map("key_iv")
+  keyAuthTag      String?  @map("key_auth_tag")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("llm_settings")
+}

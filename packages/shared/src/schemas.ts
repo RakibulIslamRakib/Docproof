@@ -129,3 +129,16 @@ export const reviewValueRequestSchema = z
       });
     }
   });
+
+export const updateLlmSettingsSchema = z.object({
+  provider: z.enum(['gemini', 'openai', 'anthropic']),
+  model: z.string().trim().min(1, 'Model name is required'),
+  baseUrl: z
+    .string()
+    .trim()
+    .url('Base URL must be a valid URL')
+    .or(z.literal(''))
+    .nullable()
+    .optional(),
+  apiKey: z.string().trim().optional(),
+});
