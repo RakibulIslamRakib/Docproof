@@ -1,8 +1,8 @@
 import {
   createCipheriv,
   createDecipheriv,
-  createHash,
   randomBytes,
+  scryptSync,
 } from 'node:crypto';
 
 export interface EncryptedPayload {
@@ -12,19 +12,32 @@ export interface EncryptedPayload {
 }
 
 const ALGORITHM = 'aes-256-gcm';
+const AUTH_TAG_LENGTH = 16;
+const IV_LENGTH = 12;
+const KEY_SALT = 'docproof-llm-settings-v1';
 
 function deriveKey(secret?: string): Buffer {
-  const rawSecret =
-    secret ||
-    process.env.ENCRYPTION_SECRET ||
-    'docproof-local-dev-encryption-secret-change-in-prod';
-  return createHash('sha256').update(rawSecret).digest();
+  const rawSecret = secret ?? process.env.ENCRYPTION_SECRET;
+  if (process.env.NODE_ENV === 'production') {
+    if (!rawSecret || rawSecret.length < 16) {
+      throw new Error(
+        'ENCRYPTION_SECRET must be set (min 16 chars) in production',
+      );
+    }
+  }
+  const effectiveSecret =
+    rawSecret && rawSecret.length > 0
+      ? rawSecret
+      : 'docproof-local-dev-encryption-secret';
+  return scryptSync(effectiveSecret, KEY_SALT, 32);
 }
 
 export function encryptSecret(plaintext: string, secret?: string): EncryptedPayload {
   const key = deriveKey(secret);
-  const iv = randomBytes(12);
-  const cipher = createCipheriv(ALGORITHM, key, iv);
+  const iv = randomBytes(IV_LENGTH);
+  const cipher = createCipheriv(ALGORITHM, key, iv, {
+    authTagLength: AUTH_TAG_LENGTH,
+  });
 
   const encrypted = Buffer.concat([
     cipher.update(plaintext, 'utf8'),
@@ -48,7 +61,16 @@ export function decryptSecret(
   const authTag = Buffer.from(payload.authTag, 'base64');
   const ciphertext = Buffer.from(payload.ciphertext, 'base64');
 
-  const decipher = createDecipheriv(ALGORITHM, key, iv);
+  if (iv.length !== IV_LENGTH) {
+    throw new Error('Invalid encryption IV length');
+  }
+  if (authTag.length !== AUTH_TAG_LENGTH) {
+    throw new Error('Invalid GCM auth tag length');
+  }
+
+  const decipher = createDecipheriv(ALGORITHM, key, iv, {
+    authTagLength: AUTH_TAG_LENGTH,
+  });
   decipher.setAuthTag(authTag);
 
   const decrypted = Buffer.concat([
@@ -63,8 +85,8 @@ export function maskApiKey(apiKey: string | null | undefined): string | null {
     return null;
   }
   const trimmed = apiKey.trim();
-  if (trimmed.length <= 8) {
+  if (trimmed.length < 12) {
     return '••••••••';
   }
-  return `${trimmed.slice(0, 4)}••••${trimmed.slice(-4)}`;
+  return `••••••••${trimmed.slice(-4)}`;
 }

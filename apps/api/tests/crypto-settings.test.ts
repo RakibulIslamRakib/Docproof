@@ -34,7 +34,7 @@ describe('crypto.service (AES-256-GCM)', () => {
   });
 
   it('masks API keys safely', () => {
-    expect(maskApiKey('AIzaSyDummyTestKey1234')).toBe('AIza••••1234');
+    expect(maskApiKey('AIzaSyDummyTestKey1234')).toBe('••••••••1234');
     expect(maskApiKey('short')).toBe('••••••••');
     expect(maskApiKey(null)).toBeNull();
   });
@@ -60,6 +60,17 @@ describe('llm-settings.service', () => {
           return storedRow;
         }),
       },
+      $transaction: vi.fn().mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          llmSetting: {
+            findUnique: vi.fn().mockImplementation(async () => storedRow),
+            upsert: vi.fn().mockImplementation(async ({ create }) => {
+              storedRow = { ...create };
+              return storedRow;
+            }),
+          },
+        }),
+      ),
     } as never;
 
     const publicDto = await upsertLlmSettings(fakePrisma, {
@@ -72,15 +83,16 @@ describe('llm-settings.service', () => {
     expect(storedRow?.encryptedApiKey).toBeTruthy();
     expect(storedRow?.encryptedApiKey).not.toContain('sk-proj-test-key-9876');
     expect(publicDto.hasApiKey).toBe(true);
-    expect(publicDto.maskedApiKey).toBe('sk-p••••9876');
+    expect(publicDto.maskedApiKey).toBe('••••••••9876');
     expect(publicDto.source).toBe('database');
 
-    const runtime = await resolveRuntimeLlmConfig(fakePrisma);
-    expect(runtime).toEqual({
+    // Switching baseUrl without re-entering apiKey must clear stored key (SSRF guard)
+    const afterBaseUrlChange = await upsertLlmSettings(fakePrisma, {
       provider: 'openai',
       model: 'gpt-4o-mini',
-      baseUrl: 'https://api.openai.com/v1',
-      apiKey: 'sk-proj-test-key-9876',
+      baseUrl: 'https://custom-proxy.example.com/v1',
     });
+    expect(afterBaseUrlChange.source).toBe('env');
+    expect(storedRow?.encryptedApiKey).toBeNull();
   });
 });

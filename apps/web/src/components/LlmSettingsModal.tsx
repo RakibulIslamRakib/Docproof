@@ -43,6 +43,7 @@ export function LlmSettingsModal({ onClose }: { onClose: () => void }) {
   function handleProviderChange(next: LlmProviderType) {
     setProvider(next);
     setModel(DEFAULT_MODELS[next]);
+    setBaseUrl('');
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -59,7 +60,11 @@ export function LlmSettingsModal({ onClose }: { onClose: () => void }) {
       });
       setSettings(updated);
       setApiKey('');
-      setSavedMsg('Saved and encrypted in Postgres.');
+      setSavedMsg(
+        updated.source === 'database'
+          ? 'Saved and encrypted in Postgres.'
+          : 'Settings saved.',
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save settings');
     } finally {
@@ -83,7 +88,12 @@ export function LlmSettingsModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="LLM Provider Settings"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+    >
       <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -94,6 +104,7 @@ export function LlmSettingsModal({ onClose }: { onClose: () => void }) {
           </div>
           <button
             type="button"
+            aria-label="Close settings modal"
             onClick={onClose}
             className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
           >
@@ -140,6 +151,7 @@ export function LlmSettingsModal({ onClose }: { onClose: () => void }) {
               </label>
               <input
                 type="password"
+                autoComplete="new-password"
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
                 placeholder={

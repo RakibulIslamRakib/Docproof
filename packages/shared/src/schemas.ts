@@ -130,14 +130,40 @@ export const reviewValueRequestSchema = z
     }
   });
 
+function isAllowedLlmBaseUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host === '0.0.0.0' ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      host.startsWith('169.254.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const updateLlmSettingsSchema = z.object({
   provider: z.enum(['gemini', 'openai', 'anthropic']),
   model: z.string().trim().min(1, 'Model name is required'),
   baseUrl: z
     .string()
     .trim()
-    .url('Base URL must be a valid URL')
-    .or(z.literal(''))
+    .refine((val) => val === '' || isAllowedLlmBaseUrl(val), {
+      message: 'Base URL must be a valid public https:// URL',
+    })
     .nullable()
     .optional(),
   apiKey: z.string().trim().optional(),

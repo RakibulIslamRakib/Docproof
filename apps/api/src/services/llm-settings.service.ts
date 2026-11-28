@@ -11,20 +11,51 @@ import {
 } from './gemini-extractor.service.js';
 
 const SETTINGS_ID = 'default';
+const VALID_PROVIDERS = new Set<LlmProviderType>(['gemini', 'openai', 'anthropic']);
+
+function normalizeProvider(raw: string): LlmProviderType {
+  return VALID_PROVIDERS.has(raw as LlmProviderType)
+    ? (raw as LlmProviderType)
+    : 'gemini';
+}
+
+function resolveEnvApiKeyForProvider(provider: LlmProviderType): string {
+  const envProvider = (process.env.LLM_PROVIDER || 'gemini') as LlmProviderType;
+  if (provider === 'openai') {
+    return (
+      (envProvider === 'openai' ? process.env.LLM_API_KEY : undefined) ||
+      process.env.OPENAI_API_KEY ||
+      ''
+    );
+  }
+  if (provider === 'anthropic') {
+    return (
+      (envProvider === 'anthropic' ? process.env.LLM_API_KEY : undefined) ||
+      process.env.ANTHROPIC_API_KEY ||
+      ''
+    );
+  }
+  return (
+    (envProvider === 'gemini' ? process.env.LLM_API_KEY : undefined) ||
+    process.env.GEMINI_API_KEY ||
+    ''
+  );
+}
 
 export async function resolveRuntimeLlmConfig(
   prisma: PrismaClient,
 ): Promise<LlmConfig> {
-  const envConfig = resolveDefaultLlmConfig();
   const row = await prisma.llmSetting.findUnique({
     where: { id: SETTINGS_ID },
   });
 
   if (!row) {
-    return envConfig;
+    return resolveDefaultLlmConfig();
   }
 
-  let apiKey = envConfig.apiKey;
+  const provider = normalizeProvider(row.provider);
+  let apiKey = resolveEnvApiKeyForProvider(provider);
+
   if (row.encryptedApiKey && row.keyIv && row.keyAuthTag) {
     apiKey = decryptSecret({
       ciphertext: row.encryptedApiKey,
@@ -34,7 +65,7 @@ export async function resolveRuntimeLlmConfig(
   }
 
   return {
-    provider: row.provider as LlmProviderType,
+    provider,
     model: row.model,
     baseUrl: row.baseUrl || undefined,
     apiKey,
@@ -60,19 +91,25 @@ export async function getPublicLlmSettings(
     };
   }
 
+  const provider = normalizeProvider(row.provider);
   let decryptedKey: string | null = null;
   if (row.encryptedApiKey && row.keyIv && row.keyAuthTag) {
-    decryptedKey = decryptSecret({
-      ciphertext: row.encryptedApiKey,
-      iv: row.keyIv,
-      authTag: row.keyAuthTag,
-    });
+    try {
+      decryptedKey = decryptSecret({
+        ciphertext: row.encryptedApiKey,
+        iv: row.keyIv,
+        authTag: row.keyAuthTag,
+      });
+    } catch {
+      decryptedKey = null;
+    }
   }
 
-  const effectiveKey = decryptedKey || envConfig.apiKey || null;
+  const envKey = resolveEnvApiKeyForProvider(provider);
+  const effectiveKey = decryptedKey || envKey || null;
 
   return {
-    provider: row.provider as LlmProviderType,
+    provider,
     model: row.model,
     baseUrl: row.baseUrl ?? null,
     hasApiKey: Boolean(effectiveKey),
@@ -85,45 +122,54 @@ export async function upsertLlmSettings(
   prisma: PrismaClient,
   input: UpdateLlmSettingsRequestDto,
 ): Promise<LlmSettingsDto> {
-  const existing = await prisma.llmSetting.findUnique({
-    where: { id: SETTINGS_ID },
-  });
-
   const normalizedBaseUrl =
     input.baseUrl && input.baseUrl.trim().length > 0
       ? input.baseUrl.trim()
       : null;
 
-  let encryptedApiKey = existing?.encryptedApiKey ?? null;
-  let keyIv = existing?.keyIv ?? null;
-  let keyAuthTag = existing?.keyAuthTag ?? null;
+  await prisma.$transaction(async (tx) => {
+    const existing = await tx.llmSetting.findUnique({
+      where: { id: SETTINGS_ID },
+    });
 
-  if (input.apiKey && input.apiKey.trim().length > 0) {
-    const encrypted = encryptSecret(input.apiKey.trim());
-    encryptedApiKey = encrypted.ciphertext;
-    keyIv = encrypted.iv;
-    keyAuthTag = encrypted.authTag;
-  }
+    const destinationChanged =
+      existing !== null &&
+      (existing.provider !== input.provider ||
+        (existing.baseUrl ?? null) !== normalizedBaseUrl);
 
-  await prisma.llmSetting.upsert({
-    where: { id: SETTINGS_ID },
-    create: {
-      id: SETTINGS_ID,
-      provider: input.provider,
-      model: input.model.trim(),
-      baseUrl: normalizedBaseUrl,
-      encryptedApiKey,
-      keyIv,
-      keyAuthTag,
-    },
-    update: {
-      provider: input.provider,
-      model: input.model.trim(),
-      baseUrl: normalizedBaseUrl,
-      encryptedApiKey,
-      keyIv,
-      keyAuthTag,
-    },
+    let encryptedApiKey = destinationChanged
+      ? null
+      : (existing?.encryptedApiKey ?? null);
+    let keyIv = destinationChanged ? null : (existing?.keyIv ?? null);
+    let keyAuthTag = destinationChanged ? null : (existing?.keyAuthTag ?? null);
+
+    if (input.apiKey && input.apiKey.trim().length > 0) {
+      const encrypted = encryptSecret(input.apiKey.trim());
+      encryptedApiKey = encrypted.ciphertext;
+      keyIv = encrypted.iv;
+      keyAuthTag = encrypted.authTag;
+    }
+
+    await tx.llmSetting.upsert({
+      where: { id: SETTINGS_ID },
+      create: {
+        id: SETTINGS_ID,
+        provider: input.provider,
+        model: input.model.trim(),
+        baseUrl: normalizedBaseUrl,
+        encryptedApiKey,
+        keyIv,
+        keyAuthTag,
+      },
+      update: {
+        provider: input.provider,
+        model: input.model.trim(),
+        baseUrl: normalizedBaseUrl,
+        encryptedApiKey,
+        keyIv,
+        keyAuthTag,
+      },
+    });
   });
 
   return getPublicLlmSettings(prisma);
