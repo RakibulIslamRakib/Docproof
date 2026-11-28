@@ -68,7 +68,13 @@ export function createLlmClient(config: LlmConfig = resolveDefaultLlmConfig()): 
     });
     return {
       async completeJson(prompt: string): Promise<string> {
-        const result = await model.generateContent(prompt);
+        const timeoutMs = Number(process.env.LLM_TIMEOUT_MS || 30000);
+        const result = await Promise.race([
+          model.generateContent(prompt),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error(`Gemini request timed out after ${timeoutMs}ms`)), timeoutMs),
+          ),
+        ]);
         return result.response.text();
       },
     };
@@ -80,6 +86,7 @@ export function createLlmClient(config: LlmConfig = resolveDefaultLlmConfig()): 
       async completeJson(prompt: string): Promise<string> {
         const response = await fetch(`${baseUrl}/chat/completions`, {
           method: 'POST',
+          signal: AbortSignal.timeout(Number(process.env.LLM_TIMEOUT_MS || 30000)),
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${config.apiKey}`,
@@ -107,6 +114,7 @@ export function createLlmClient(config: LlmConfig = resolveDefaultLlmConfig()): 
     async completeJson(prompt: string): Promise<string> {
       const response = await fetch(`${baseUrl}/messages`, {
         method: 'POST',
+        signal: AbortSignal.timeout(Number(process.env.LLM_TIMEOUT_MS || 30000)),
         headers: {
           'Content-Type': 'application/json',
           'x-api-key': config.apiKey,
@@ -165,7 +173,7 @@ function buildQuoteFirstPrompt(documentType: DocumentType, parsedText: string): 
 
 function stripJsonFence(raw: string): string {
   const trimmed = raw.trim();
-  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
   return fenced ? fenced[1].trim() : trimmed;
 }
 

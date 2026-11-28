@@ -109,6 +109,9 @@ export async function registerDocumentRoutes(
     if (!fileBuffer || fileBuffer.length === 0) {
       return reply.status(400).send({ error: 'Missing PDF file' });
     }
+    if (!fileBuffer.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+      return reply.status(400).send({ error: 'Uploaded file is not a valid PDF' });
+    }
 
     await mkdir(uploadDir, { recursive: true });
     const fileHash = createHash('sha256').update(fileBuffer).digest('hex');
@@ -168,16 +171,24 @@ export async function registerDocumentRoutes(
     if (fileBuffer.length === 0) {
       return reply.status(400).send({ error: 'Uploaded PDF file is empty' });
     }
+    if (!fileBuffer.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+      return reply.status(400).send({ error: 'Uploaded file is not a valid PDF' });
+    }
 
     await mkdir(uploadDir, { recursive: true });
     const fileHash = createHash('sha256').update(fileBuffer).digest('hex');
     const safeName = (file.filename || 'document.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
-    const nextVersionNumber = doc.currentVersionNumber + 1;
-    const diskName = `${doc.id}-v${nextVersionNumber}-${fileHash.slice(0, 8)}-${safeName}`;
+    const diskName = `${doc.id}-${Date.now()}-${fileHash.slice(0, 8)}-${safeName}`;
     const filePath = path.join(uploadDir, diskName);
     await writeFile(filePath, fileBuffer);
 
     const version = await prisma.$transaction(async (tx) => {
+      const latestDoc = await tx.document.findUniqueOrThrow({
+        where: { id: doc.id },
+        select: { currentVersionNumber: true },
+      });
+      const nextVersionNumber = latestDoc.currentVersionNumber + 1;
+
       await supersedeInFlightVersions(tx, doc.id, nextVersionNumber);
 
       await tx.document.update({
@@ -449,19 +460,18 @@ export async function registerDocumentRoutes(
       return reply.status(404).send({ error: 'Current document version not found' });
     }
 
-    if (version.extractionStatus !== 'failed') {
-      return reply.status(409).send({
-        error: `Cannot retry version in status "${version.extractionStatus}"`,
-      });
-    }
-
-    await prisma.documentVersion.update({
-      where: { id: version.id },
+    const updated = await prisma.documentVersion.updateMany({
+      where: { id: version.id, extractionStatus: 'failed' },
       data: {
         extractionStatus: 'queued',
         errorMessage: null,
       },
     });
+    if (updated.count === 0) {
+      return reply.status(409).send({
+        error: `Cannot retry version in status "${version.extractionStatus}"`,
+      });
+    }
 
     const existingJob = await queue.getJob(`extract-${version.id}`);
     if (existingJob) {

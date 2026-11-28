@@ -135,6 +135,31 @@ describe('carryover.service', () => {
     expect(vendorDecision.clonedReview?.correctedValue).toBe('Meridian Office Supplies LLC');
   });
 
+  it('keeps unchanged fields pending in V2 when V1 had no human review', () => {
+    const unreviewedV1: PreviousFieldSnapshot = {
+      id: 'v1-inv',
+      fieldName: 'invoice_number',
+      value: 'INV-2025-0847',
+      evidenceQuote: 'Invoice Number: INV-2025-0847',
+      isGap: false,
+      gapReason: null,
+      review: null,
+    };
+
+    const v2Field = validateExtractedFields('invoice', INVOICE_V2_TEXT, {
+      invoice_number: { value: 'INV-2025-0847', evidenceQuote: 'Invoice Number: INV-2025-0847', reason: null },
+      issue_date: { value: '2025-09-14', evidenceQuote: 'Issue Date: 2025-09-14', reason: null },
+      due_date: { value: '2025-11-13', evidenceQuote: 'Due Date: 2025-11-13', reason: null },
+      vendor_name: { value: 'MERIDIAN OFFICE SUPPLIES LLC', evidenceQuote: 'MERIDIAN OFFICE SUPPLIES LLC', reason: null },
+      total_amount: { value: '$6,126.45', evidenceQuote: 'Total Due: $6,126.45', reason: null },
+    })[0];
+
+    const decision = evaluateFieldCarryOver(v2Field, INVOICE_V2_TEXT, unreviewedV1);
+    expect(decision.status).toBe('pending');
+    expect(decision.clonedReview).toBeNull();
+    expect(decision.previousValueId).toBe('v1-inv');
+  });
+
   it('preserves multi-version chain V1 reviewed -> V2 carry-over -> V3 carry-over', () => {
     const v2Snapshot: PreviousFieldSnapshot = {
       id: 'v2-inv',

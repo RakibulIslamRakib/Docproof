@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { DocumentType } from './types.js';
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-const MONEY_REGEX = /^\$[\d,]+(\.\d{2})?$/;
+const MONEY_REGEX = /^-?\$(\d+|\d{1,3}(,\d{3})+)(\.\d{2})?$/;
 const PERCENT_REGEX = /^-?\d+(\.\d+)?%$/;
 
 function isValidCalendarDate(dateStr: string): boolean {

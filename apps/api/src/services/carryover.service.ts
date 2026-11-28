@@ -58,18 +58,16 @@ export function evaluateFieldCarryOver(
       normalizeWhitespace(newField.gapReason ?? '');
   }
 
-  if (isUnchanged) {
+  if (isUnchanged && prevField.review !== null) {
     return {
       status: 'carried_over',
       previousValueId: prevField.id,
-      clonedReview: prevField.review
-        ? {
-            action: prevField.review.action,
-            correctedValue: prevField.review.correctedValue,
-            note: prevField.review.note,
-            reviewedAt: prevField.review.reviewedAt,
-          }
-        : null,
+      clonedReview: {
+        action: prevField.review.action,
+        correctedValue: prevField.review.correctedValue,
+        note: prevField.review.note,
+        reviewedAt: prevField.review.reviewedAt,
+      },
     };
   }
 

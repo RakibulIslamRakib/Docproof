@@ -75,14 +75,22 @@ function DocumentReviewWorkbench() {
   }, [activeFieldId]);
 
   async function handleApprove(valueId: string) {
-    await submitValueReview(valueId, { action: 'approved' });
-    await load();
+    try {
+      await submitValueReview(valueId, { action: 'approved' });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to approve value');
+    }
   }
 
   async function handleRetry() {
     if (!detail) return;
-    await retryDocumentExtraction(detail.id);
-    await load();
+    try {
+      await retryDocumentExtraction(detail.id);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to retry extraction');
+    }
   }
 
   function renderHighlightedText(
@@ -400,6 +408,7 @@ function DocumentReviewWorkbench() {
           initialValue={
             correctingField.review?.correctedValue ?? correctingField.value ?? ''
           }
+          initialNote={correctingField.review?.note ?? ''}
           onClose={() => setCorrectingField(null)}
           onSuccess={() => void load()}
         />

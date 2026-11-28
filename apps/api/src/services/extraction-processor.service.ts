@@ -11,6 +11,8 @@ export interface ExtractionProcessorDeps {
   extractor?: GeminiExtractorService;
   parsePdf?: (buffer: Buffer) => Promise<string>;
   readPdfFile?: (filePath: string) => Promise<Buffer>;
+  attemptNumber?: number;
+  maxAttempts?: number;
 }
 
 export async function processDocumentVersionExtraction(
@@ -22,6 +24,8 @@ export async function processDocumentVersionExtraction(
     extractor = new GeminiExtractorService(),
     parsePdf = parsePdfBuffer,
     readPdfFile = (filePath: string) => readFile(filePath),
+    attemptNumber = 1,
+    maxAttempts = 1,
   } = deps;
 
   // Atomic claim: prevents duplicate or superseded execution.
@@ -92,6 +96,20 @@ export async function processDocumentVersionExtraction(
   } catch (err) {
     const errorMessage =
       err instanceof Error ? err.message : 'Unknown extraction error';
+
+    if (attemptNumber < maxAttempts) {
+      await prisma.documentVersion.updateMany({
+        where: {
+          id: version.id,
+          extractionStatus: 'extracting',
+        },
+        data: {
+          extractionStatus: 'queued',
+          errorMessage,
+        },
+      });
+      throw err;
+    }
 
     await prisma.documentVersion.updateMany({
       where: {

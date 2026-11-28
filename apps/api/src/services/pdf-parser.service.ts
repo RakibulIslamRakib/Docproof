@@ -3,11 +3,12 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 interface PdfTextItem {
   str?: string;
   transform?: number[];
+  width?: number;
 }
 
 function renderItemsWithLayout(items: PdfTextItem[]): string {
   const validItems = items.filter(
-    (item): item is { str: string; transform: number[] } =>
+    (item): item is { str: string; transform: number[]; width?: number } =>
       typeof item.str === 'string' &&
       item.str.length > 0 &&
       Array.isArray(item.transform),
@@ -17,7 +18,7 @@ function renderItemsWithLayout(items: PdfTextItem[]): string {
     return '';
   }
 
-  const lines: { y: number; items: { x: number; str: string }[] }[] = [];
+  const lines: { y: number; items: { x: number; str: string; width?: number }[] }[] = [];
   const yTolerance = 2.5;
 
   for (const item of validItems) {
@@ -29,7 +30,7 @@ function renderItemsWithLayout(items: PdfTextItem[]): string {
       line = { y, items: [] };
       lines.push(line);
     }
-    line.items.push({ x, str: item.str });
+    line.items.push({ x, str: item.str, width: item.width });
   }
 
   lines.sort((a, b) => b.y - a.y);
@@ -56,7 +57,11 @@ function renderItemsWithLayout(items: PdfTextItem[]): string {
         }
       }
       lineText += token.str;
-      prevXEnd = token.x + token.str.length * 4.5;
+      const tokenWidth =
+        typeof token.width === 'number' && token.width > 0
+          ? token.width
+          : token.str.length * 4.5;
+      prevXEnd = token.x + tokenWidth;
     }
 
     renderedLines.push(lineText.trimEnd());
@@ -74,17 +79,21 @@ export async function parsePdfBuffer(buffer: Buffer): Promise<string> {
   });
 
   const pdf = await loadingTask.promise;
-  const pageTexts: string[] = [];
+  try {
+    const pageTexts: string[] = [];
 
-  for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-    const page = await pdf.getPage(pageNum);
-    const content = await page.getTextContent();
-    pageTexts.push(renderItemsWithLayout(content.items as PdfTextItem[]));
-  }
+    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+      const page = await pdf.getPage(pageNum);
+      const content = await page.getTextContent();
+      pageTexts.push(renderItemsWithLayout(content.items as PdfTextItem[]));
+    }
 
-  const text = pageTexts.join('\n\n').replace(/\r\n/g, '\n').trim();
-  if (!text) {
-    throw new Error('Parsed PDF contains no extractable text');
+    const text = pageTexts.join('\n\n').replace(/\r\n/g, '\n').trim();
+    if (!text) {
+      throw new Error('Parsed PDF contains no extractable text');
+    }
+    return text;
+  } finally {
+    await pdf.destroy();
   }
-  return text;
 }

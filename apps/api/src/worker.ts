@@ -18,6 +18,8 @@ export function startExtractionWorker() {
     async (job) => {
       const result = await processDocumentVersionExtraction(job.data.versionId, {
         prisma,
+        attemptNumber: job.attemptsMade + 1,
+        maxAttempts: job.opts.attempts ?? 1,
       });
       return result;
     },
@@ -46,26 +48,27 @@ const isDirectRun =
 if (isDirectRun) {
   const queueConn = createRedisConnection();
   const queue = createExtractionQueue(queueConn);
-  const handle = startExtractionWorker();
 
   reconcileStuckAndQueuedVersions(prisma, queue)
     .then((res) => {
       console.log(
         `Worker reconciler: reset ${res.resetCount} stuck, enqueued ${res.enqueuedCount} jobs`,
       );
+      const handle = startExtractionWorker();
+
+      const shutdown = async () => {
+        await handle.close();
+        await queue.close();
+        await queueConn.quit();
+        await prisma.$disconnect();
+        process.exit(0);
+      };
+
+      process.on('SIGINT', shutdown);
+      process.on('SIGTERM', shutdown);
     })
     .catch((err) => {
       console.error('Worker reconciliation failed:', err);
+      process.exit(1);
     });
-
-  const shutdown = async () => {
-    await handle.close();
-    await queue.close();
-    await queueConn.quit();
-    await prisma.$disconnect();
-    process.exit(0);
-  };
-
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
 }

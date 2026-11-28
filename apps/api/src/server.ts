@@ -17,14 +17,14 @@ async function main() {
   const redisQueueConn = createRedisConnection();
   const queue = createExtractionQueue(redisQueueConn);
 
-  const workerHandle = START_EMBEDDED_WORKER ? startExtractionWorker() : null;
-
   const reconciled = await reconcileStuckAndQueuedVersions(prisma, queue);
   if (reconciled.enqueuedCount > 0 || reconciled.resetCount > 0) {
     console.log(
       `Startup reconciler: reset ${reconciled.resetCount} stuck, enqueued ${reconciled.enqueuedCount} jobs`,
     );
   }
+
+  const workerHandle = START_EMBEDDED_WORKER ? startExtractionWorker() : null;
 
   const app = await buildApp({
     prisma,

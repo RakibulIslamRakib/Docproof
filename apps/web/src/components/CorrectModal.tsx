@@ -8,6 +8,7 @@ interface CorrectModalProps {
   valueId: string;
   fieldName: string;
   initialValue: string;
+  initialNote?: string;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -16,11 +17,12 @@ export function CorrectModal({
   valueId,
   fieldName,
   initialValue,
+  initialNote = '',
   onClose,
   onSuccess,
 }: CorrectModalProps) {
   const [correctedValue, setCorrectedValue] = useState(initialValue);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(initialNote);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
