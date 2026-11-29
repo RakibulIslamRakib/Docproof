@@ -6,6 +6,7 @@ import type { LlmProviderType, LlmSettingsDto } from '@docproof/shared';
 import {
   clearLlmApiKey,
   fetchLlmSettings,
+  testLlmConnection,
   updateLlmSettings,
 } from '../lib/api';
 
@@ -23,6 +24,7 @@ export function LlmSettingsModal({ onClose }: { onClose: () => void }) {
   const [apiKey, setApiKey] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
@@ -84,6 +86,24 @@ export function LlmSettingsModal({ onClose }: { onClose: () => void }) {
       setError(err instanceof Error ? err.message : 'Failed to clear API key');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleTestConnection() {
+    setTesting(true);
+    setError(null);
+    setSavedMsg(null);
+    try {
+      const res = await testLlmConnection();
+      if (res.ok) {
+        setSavedMsg(`Connected to ${res.provider} (${res.model}) in ${res.latencyMs}ms.`);
+      } else {
+        setError(res.error || 'Connection test failed');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Connection test failed');
+    } finally {
+      setTesting(false);
     }
   }
 
@@ -204,21 +224,31 @@ export function LlmSettingsModal({ onClose }: { onClose: () => void }) {
               </p>
             )}
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex items-center justify-between gap-2 pt-2">
               <button
                 type="button"
-                onClick={onClose}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                onClick={() => void handleTestConnection()}
+                disabled={testing || saving || !settings?.hasApiKey}
+                className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
               >
-                Close
+                {testing ? 'Testing...' : 'Test Key'}
               </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-              >
-                {saving ? 'Saving...' : 'Save Settings'}
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                  {saving ? 'Saving...' : 'Save Settings'}
+                </button>
+              </div>
             </div>
           </form>
         )}

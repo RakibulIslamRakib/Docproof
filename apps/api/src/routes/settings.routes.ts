@@ -4,8 +4,10 @@ import { updateLlmSettingsSchema } from '@docproof/shared';
 import {
   clearStoredLlmApiKey,
   getPublicLlmSettings,
+  resolveRuntimeLlmConfig,
   upsertLlmSettings,
 } from '../services/llm-settings.service.js';
+import { createLlmClient } from '../services/gemini-extractor.service.js';
 
 export async function registerSettingsRoutes(
   app: FastifyInstance,
@@ -30,5 +32,26 @@ export async function registerSettingsRoutes(
 
   app.delete('/settings/llm/key', async () => {
     return clearStoredLlmApiKey(prisma);
+  });
+
+  app.post('/settings/llm/test', async () => {
+    const started = Date.now();
+    try {
+      const config = await resolveRuntimeLlmConfig(prisma);
+      const client = createLlmClient(config);
+      await client.completeJson('Return JSON: {"ok":true}');
+      return {
+        ok: true,
+        provider: config.provider,
+        model: config.model,
+        latencyMs: Date.now() - started,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'LLM connection test failed',
+        latencyMs: Date.now() - started,
+      };
+    }
   });
 }

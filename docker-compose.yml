@@ -45,9 +45,9 @@ services:
       LLM_MODEL: ${LLM_MODEL:-gemini-3.5-flash}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       ENCRYPTION_SECRET: ${ENCRYPTION_SECRET:-docproof-local-dev-encryption-secret}
-      CORS_ORIGIN: http://localhost:3100,http://127.0.0.1:3100,http://localhost:3000
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:3100,http://127.0.0.1:3100}
     ports:
-      - "4001:4000"
+      - "${API_PORT:-4000}:4000"
     volumes:
       - uploads:/app/uploads
     depends_on:
@@ -67,11 +67,11 @@ services:
       context: .
       dockerfile: docker/Dockerfile.web
       args:
-        NEXT_PUBLIC_API_URL: http://localhost:4001
+        NEXT_PUBLIC_API_URL: http://localhost:${API_PORT:-4000}
     environment:
-      NEXT_PUBLIC_API_URL: http://localhost:4001
+      NEXT_PUBLIC_API_URL: http://localhost:${API_PORT:-4000}
     ports:
-      - "3100:3000"
+      - "${WEB_PORT:-3000}:3000"
     depends_on:
       api:
         condition: service_healthy

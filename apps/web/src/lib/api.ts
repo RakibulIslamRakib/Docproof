@@ -108,3 +108,16 @@ export async function clearLlmApiKey(): Promise<LlmSettingsDto> {
   });
   return handleResponse<LlmSettingsDto>(res);
 }
+
+export async function testLlmConnection(): Promise<{
+  ok: boolean;
+  provider?: string;
+  model?: string;
+  latencyMs?: number;
+  error?: string;
+}> {
+  const res = await fetch(`${API_URL}/settings/llm/test`, {
+    method: 'POST',
+  });
+  return handleResponse(res);
+}

@@ -12,7 +12,7 @@ Docproof is a full-stack document extraction and human review workbench. PDFs ar
    docker compose up --build
    ```
    This starts Postgres 16, Redis 7, runs Prisma migrations, seeds Version 1 of the three sample documents from `fixtures/`, and launches the Fastify API + BullMQ worker (`:4000`) and Next.js Review UI (`:3000`).
-3. Open **http://localhost:3100** (or `http://localhost:3000` if mapped) and click around:
+3. Open **http://localhost:3000** (or your configured `WEB_PORT`) and click around:
    - **Check Gaps**: Open `Market report excerpt — Eastport Rental Market, Q3` (`doc-report-001`) to see `median_household_income` surfaced as an explicit **Gap** (`Field not present in document`).
    - **Review & Carry-Over**: Open `Invoice — Meridian Office Supplies` (`doc-invoice-001`), approve or correct fields (e.g. `vendor_name`, `invoice_number`, `due_date`), then click **Upload New Version** and upload `fixtures/documents/invoice-001.v2.pdf`.
    - **Verify Diff**: Watch V2 extract and show **3 carried-over** fields (`invoice_number`, `issue_date`, `vendor_name`) and **2 pending** changed fields (`due_date`, `total_amount`) with V1's previous value and review shown alongside.
