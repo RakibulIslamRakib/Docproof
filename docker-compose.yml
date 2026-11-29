@@ -28,6 +28,7 @@ services:
       retries: 10
 
   api:
+    image: docproof-api:latest
     build:
       context: .
       dockerfile: docker/Dockerfile.api
@@ -41,11 +42,12 @@ services:
       LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
       LLM_API_KEY: ${LLM_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      LLM_MODEL: ${LLM_MODEL:-gemini-2.0-flash}
+      LLM_MODEL: ${LLM_MODEL:-gemini-3.5-flash}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       ENCRYPTION_SECRET: ${ENCRYPTION_SECRET:-docproof-local-dev-encryption-secret}
+      CORS_ORIGIN: http://localhost:3100,http://127.0.0.1:3100,http://localhost:3000
     ports:
-      - "4000:4000"
+      - "4001:4000"
     volumes:
       - uploads:/app/uploads
     depends_on:
@@ -54,21 +56,22 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:4000/health || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/health || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   web:
+    image: docproof-web:latest
     build:
       context: .
       dockerfile: docker/Dockerfile.web
       args:
-        NEXT_PUBLIC_API_URL: http://localhost:4000
+        NEXT_PUBLIC_API_URL: http://localhost:4001
     environment:
-      NEXT_PUBLIC_API_URL: http://localhost:4000
+      NEXT_PUBLIC_API_URL: http://localhost:4001
     ports:
-      - "3000:3000"
+      - "3100:3000"
     depends_on:
       api:
         condition: service_healthy

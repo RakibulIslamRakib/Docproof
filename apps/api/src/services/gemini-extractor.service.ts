@@ -47,7 +47,7 @@ export function resolveDefaultLlmConfig(): LlmConfig {
   return {
     provider: 'gemini',
     apiKey: process.env.LLM_API_KEY || process.env.GEMINI_API_KEY || '',
-    model: process.env.LLM_MODEL || process.env.GEMINI_MODEL || 'gemini-2.0-flash',
+    model: process.env.LLM_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash',
     baseUrl: process.env.LLM_BASE_URL,
   };
 }

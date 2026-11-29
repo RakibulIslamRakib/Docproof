@@ -10,7 +10,7 @@ import {
 } from '../lib/api';
 
 const DEFAULT_MODELS: Record<LlmProviderType, string> = {
-  gemini: 'gemini-2.0-flash',
+  gemini: 'gemini-3.5-flash',
   openai: 'gpt-4o-mini',
   anthropic: 'claude-3-5-haiku-latest',
 };
@@ -18,7 +18,7 @@ const DEFAULT_MODELS: Record<LlmProviderType, string> = {
 export function LlmSettingsModal({ onClose }: { onClose: () => void }) {
   const [settings, setSettings] = useState<LlmSettingsDto | null>(null);
   const [provider, setProvider] = useState<LlmProviderType>('gemini');
-  const [model, setModel] = useState('gemini-2.0-flash');
+  const [model, setModel] = useState('gemini-3.5-flash');
   const [baseUrl, setBaseUrl] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [loading, setLoading] = useState(true);
