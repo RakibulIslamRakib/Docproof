@@ -33,9 +33,18 @@ export function startExtractionWorker() {
     console.error(`Extraction job ${job?.id} failed:`, err);
   });
 
+  const reconcilerTimer = setInterval(() => {
+    reconcileStuckAndQueuedVersions(prisma, createExtractionQueue(redisWorkerConn)).catch(
+      (err) => {
+        console.error('Periodic reconciler error:', err);
+      },
+    );
+  }, Number(process.env.RECONCILER_INTERVAL_MS || 30000));
+
   return {
     worker,
     async close() {
+      clearInterval(reconcilerTimer);
       await worker.close();
       await redisWorkerConn.quit();
     },

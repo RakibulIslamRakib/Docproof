@@ -9,6 +9,7 @@ import {
   Check,
   Edit3,
   History,
+  Loader2,
   RotateCcw,
   Upload,
 } from 'lucide-react';
@@ -249,12 +250,64 @@ function DocumentReviewWorkbench() {
 
         <section className="space-y-3 lg:col-span-6">
           {detail.selectedVersion.values.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-              {detail.selectedVersion.extractionStatus === 'queued' ||
-              detail.selectedVersion.extractionStatus === 'extracting'
-                ? 'Extraction is in progress... This view updates automatically.'
-                : 'No extracted fields available for this version.'}
-            </div>
+            detail.selectedVersion.extractionStatus === 'queued' ||
+            detail.selectedVersion.extractionStatus === 'extracting' ? (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-5 shadow-sm">
+                  <div className="flex items-center gap-3">
+                    <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />
+                    <div>
+                      <h3 className="text-sm font-semibold text-indigo-950">
+                        {detail.selectedVersion.extractionStatus === 'queued'
+                          ? 'Queued for Extraction'
+                          : 'Extracting & Verifying Evidence...'}
+                      </h3>
+                      <p className="text-xs text-indigo-700">
+                        Polling automatically every 2s until extraction completes.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-4 grid grid-cols-4 gap-2 text-[11px] font-medium">
+                    {[
+                      { label: '1. Queued', active: true },
+                      {
+                        label: '2. Parse PDF',
+                        active: detail.selectedVersion.extractionStatus === 'extracting',
+                      },
+                      {
+                        label: '3. LLM & Zod',
+                        active: detail.selectedVersion.extractionStatus === 'extracting',
+                      },
+                      { label: '4. Verbatim Check', active: false },
+                    ].map((step) => (
+                      <div
+                        key={step.label}
+                        className={`rounded-lg border px-2.5 py-1.5 text-center ${
+                          step.active
+                            ? 'border-indigo-300 bg-white text-indigo-800 shadow-xs'
+                            : 'border-indigo-100 bg-indigo-50/40 text-indigo-400'
+                        }`}
+                      >
+                        {step.label}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                {[1, 2, 3].map((n) => (
+                  <div
+                    key={n}
+                    className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white p-4"
+                  >
+                    <div className="h-3 w-28 rounded bg-slate-200" />
+                    <div className="mt-3 h-5 w-48 rounded bg-slate-200" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+                No extracted fields available for this version.
+              </div>
+            )
           ) : (
             detail.selectedVersion.values.map((field) => {
               const isSelected = field.id === activeFieldId;
@@ -370,7 +423,7 @@ function DocumentReviewWorkbench() {
                       className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
                     >
                       <Check className="h-3.5 w-3.5" />
-                      Approve
+                      {field.isGap ? 'Confirm Gap' : 'Approve'}
                     </button>
                     <button
                       type="button"

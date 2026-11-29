@@ -143,7 +143,14 @@ export async function registerDocumentRoutes(
       return { doc, version };
     });
 
-    await enqueueExtractionJob(queue, created.version.id);
+    try {
+      await enqueueExtractionJob(queue, created.version.id);
+    } catch (err) {
+      request.log.warn(
+        { err, versionId: created.version.id },
+        'Redis enqueue failed after Postgres commit; background reconciler will pick up queued version',
+      );
+    }
 
     const response: CreateDocumentResponseDto = {
       documentId: created.doc.id,
@@ -208,7 +215,14 @@ export async function registerDocumentRoutes(
       });
     });
 
-    await enqueueExtractionJob(queue, version.id);
+    try {
+      await enqueueExtractionJob(queue, version.id);
+    } catch (err) {
+      request.log.warn(
+        { err, versionId: version.id },
+        'Redis enqueue failed after Postgres commit; background reconciler will pick up queued version',
+      );
+    }
 
     const response: CreateDocumentResponseDto = {
       documentId: doc.id,
@@ -478,7 +492,14 @@ export async function registerDocumentRoutes(
       await existingJob.remove();
     }
 
-    await enqueueExtractionJob(queue, version.id);
+    try {
+      await enqueueExtractionJob(queue, version.id);
+    } catch (err) {
+      request.log.warn(
+        { err, versionId: version.id },
+        'Redis enqueue failed after Postgres commit; background reconciler will pick up queued version',
+      );
+    }
 
     return {
       documentId: doc.id,
